@@ -96,7 +96,34 @@
     .contact .mail:hover { color: var(--accent); }
     .contact p { color: var(--ink-soft); margin-top: 18px; }
 
-    footer { border-top: 1px solid var(--line); padding: 28px 0; font-size: .85rem; color: var(--ink-soft); letter-spacing: .08em; }
+    footer { border-top: 1px solid var(--line); padding: 28px 0 96px; font-size: .85rem; color: var(--ink-soft); letter-spacing: .08em; }
+
+    /* ----- 민지봇 채팅 창 (오른쪽 아래 버튼을 누르면 열림) ----- */
+    .chat-fab { position: fixed; right: 20px; bottom: 20px; z-index: 20; display: inline-flex; align-items: center; gap: 9px; padding: 14px 20px; border: 0; background: var(--ink); color: var(--paper); font: inherit; font-weight: 700; font-size: .92rem; cursor: pointer; }
+    .chat-fab:hover { background: var(--accent); }
+    .chat-fab svg { width: 18px; height: 18px; }
+    .chat-panel { position: fixed; right: 20px; bottom: 20px; z-index: 21; width: min(380px, calc(100vw - 40px)); height: min(560px, calc(100dvh - 110px)); display: flex; flex-direction: column; background: var(--paper); border: 1px solid var(--ink); }
+    .chat-panel[hidden] { display: none; }
+    .chat-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 16px 14px 20px; border-bottom: 1px solid var(--line); }
+    .chat-head strong { font-size: .95rem; letter-spacing: .04em; }
+    .chat-head strong::before { content: ""; display: inline-block; width: 14px; height: 3px; background: var(--accent); vertical-align: middle; margin-right: 10px; }
+    .chat-close { width: 34px; height: 34px; display: grid; place-items: center; border: 1px solid var(--line); background: transparent; color: var(--ink); cursor: pointer; }
+    .chat-close:hover { border-color: var(--ink); }
+    .chat-close svg { width: 16px; height: 16px; }
+    .chat-log { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 14px; }
+    .msg { max-width: 88%; white-space: pre-wrap; line-height: 1.7; font-size: .95rem; }
+    .msg.bot { align-self: flex-start; padding-left: 12px; border-left: 2px solid var(--accent); }
+    .msg.user { align-self: flex-end; padding: 9px 13px; background: #ece9e3; }
+    .msg.error { color: var(--accent); }
+    .msg.typing { color: var(--ink-soft); }
+    .chat-note { padding: 9px 20px; border-top: 1px solid var(--line); font-size: .75rem; line-height: 1.5; color: var(--ink-soft); }
+    .chat-form { display: flex; border-top: 1px solid var(--line); }
+    .chat-form input { flex: 1; min-width: 0; padding: 15px 16px; border: 0; background: transparent; font: inherit; font-size: 16px; color: var(--ink); }
+    .chat-form input:focus { outline: none; }
+    .chat-form:focus-within { border-top-color: var(--ink); }
+    .chat-form button { padding: 0 18px; border: 0; border-left: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+    .chat-form button:hover:not(:disabled) { color: var(--accent); }
+    .chat-form button:disabled { color: var(--ink-soft); cursor: default; }
 
     /* ===== 휴대폰 (767px 이하): 세로 1열 =====
        순서: 소개 → 작업 철학 → 대표 사진 → 가격 → 작업 이미지 → 문의 버튼 */
@@ -111,6 +138,8 @@
       .b-price { order: 4; } .b-works { order: 5; } .b-cta { order: 6; margin-bottom: 0 !important; }
       .b-cta .cta { margin-top: 0; width: 100%; justify-content: center; }
       .works { gap: 12px; }
+      .chat-fab { right: 16px; bottom: 16px; }
+      .chat-panel { right: 0; bottom: 0; width: 100vw; height: min(78dvh, 600px); border-width: 1px 0 0; }
     }
   </style>
 </head>
@@ -210,5 +239,113 @@
   <footer>
     <div class="inner">© MINJI STUDIO</div>
   </footer>
+
+  <!-- ===== 민지봇 채팅 ===== -->
+  <button class="chat-fab" type="button" aria-controls="chat-panel" aria-expanded="false">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg>
+    <span class="ko">민지봇에게 묻기</span><span class="en" lang="en">Ask Minjibot</span>
+  </button>
+
+  <div class="chat-panel" id="chat-panel" role="dialog" aria-label="민지봇 상담" hidden>
+    <div class="chat-head">
+      <strong><span class="ko">민지봇</span><span class="en" lang="en">Minjibot</span></strong>
+      <button class="chat-close" type="button" aria-label="닫기 / Close">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
+    </div>
+    <div class="chat-log" aria-live="polite"></div>
+    <p class="chat-note"><span class="ko">AI가 답변하며 부정확할 수 있어요. 개인정보는 입력하지 마세요.</span><span class="en" lang="en">Answers are written by AI and may be inaccurate. Please don't enter personal information.</span></p>
+    <form class="chat-form">
+      <input type="text" name="q" maxlength="300" autocomplete="off" aria-label="질문 입력 / Your question">
+      <button type="submit"><span class="ko">보내기</span><span class="en" lang="en">Send</span></button>
+    </form>
+  </div>
+
+  <script>
+    // 민지봇: 질문을 /api/chat (Vercel 서버 함수) 로 보내고 답을 받아 보여 줍니다.
+    (() => {
+      const fab = document.querySelector(".chat-fab");
+      const panel = document.getElementById("chat-panel");
+      const log = panel.querySelector(".chat-log");
+      const form = panel.querySelector(".chat-form");
+      const input = form.querySelector("input");
+      const sendBtn = form.querySelector("button");
+      const isEn = () => document.getElementById("lang").checked;
+      const t = (ko, en) => (isEn() ? en : ko);
+      const history = [];   // 서버로 보내는 대화 기록 (질문·답변)
+
+      function addMsg(text, kind) {
+        const el = document.createElement("div");
+        el.className = "msg " + kind;
+        el.textContent = text;            // 답변을 글자 그대로 넣어 안전하게 표시
+        log.appendChild(el);
+        log.scrollTop = log.scrollHeight;
+        return el;
+      }
+
+      function setPlaceholder() {
+        input.placeholder = t("궁금한 점을 적어 주세요", "Type your question");
+      }
+
+      function openChat() {
+        panel.hidden = false;
+        fab.hidden = true;
+        fab.setAttribute("aria-expanded", "true");
+        setPlaceholder();
+        if (!log.children.length) {
+          addMsg(t("안녕하세요! 민지봇이에요. 서비스, 가격, 문의 방법을 물어보세요.",
+                   "Hi! I'm Minjibot. Ask me about services, pricing, or how to get in touch."), "bot");
+        }
+        input.focus();
+      }
+
+      function closeChat() {
+        panel.hidden = true;
+        fab.hidden = false;
+        fab.setAttribute("aria-expanded", "false");
+        fab.focus();
+      }
+
+      fab.addEventListener("click", openChat);
+      panel.querySelector(".chat-close").addEventListener("click", closeChat);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !panel.hidden) closeChat(); });
+      document.getElementById("lang").addEventListener("change", setPlaceholder);
+
+      form.addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text || sendBtn.disabled) return;
+        input.value = "";
+        addMsg(text, "user");
+        history.push({ role: "user", content: text });
+        sendBtn.disabled = true;
+        const typing = addMsg(t("답변을 쓰는 중이에요…", "Typing…"), "bot typing");
+
+        try {
+          const res = await fetch("/api/chat", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ messages: history }),
+          });
+          const data = await res.json().catch(() => ({}));
+          typing.remove();
+          if (res.ok && data.reply) {
+            addMsg(data.reply, "bot");
+            history.push({ role: "assistant", content: data.reply });
+          } else {
+            history.pop();   // 실패한 질문은 기록에서 빼서 다음 질문이 꼬이지 않게
+            addMsg(data.error || t("잠시 후 다시 시도해 주세요.", "Please try again in a moment."), "bot error");
+          }
+        } catch {
+          typing.remove();
+          history.pop();
+          addMsg(t("연결에 실패했어요. 잠시 후 다시 시도해 주세요.", "Couldn't connect. Please try again in a moment."), "bot error");
+        } finally {
+          sendBtn.disabled = false;
+          input.focus();
+        }
+      });
+    })();
+  </script>
 </body>
 </html>
