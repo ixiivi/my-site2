@@ -80,8 +80,56 @@
     .hero-img { aspect-ratio: 16 / 10; object-fit: cover; background: #eeece7; }
 
     .prices { list-style: none; border-top: 1px solid var(--ink); }
-    .prices li { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 18px 0; border-bottom: 1px solid var(--line); }
+    .prices li { display: grid; grid-template-columns: 1fr auto auto; align-items: center; gap: 8px 18px; padding: 14px 0; border-bottom: 1px solid var(--line); }
     .prices .amount { font-weight: 800; font-size: 1.15rem; white-space: nowrap; }
+
+    /* ----- 키오스크 주문: 담기 · 수량 조절 ----- */
+    .qty { display: flex; justify-content: flex-end; min-width: 132px; }
+    .qty button { height: 44px; border: 1px solid var(--ink); background: transparent; color: var(--ink); font: inherit; font-weight: 700; cursor: pointer; }
+    .qty .add { padding: 0 18px; }
+    .qty .add:hover { background: var(--ink); color: var(--paper); }
+    .stepper { display: flex; align-items: stretch; }
+    .stepper button { width: 44px; font-size: 1.2rem; line-height: 1; }
+    .stepper button:hover { background: var(--ink); color: var(--paper); }
+    .stepper output { width: 44px; display: grid; place-items: center; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); font-weight: 800; }
+    .item.in-cart .item-name { font-weight: 700; }
+    .item.in-cart .item-name::before { content: ""; display: inline-block; width: 8px; height: 8px; background: var(--accent); margin-right: 8px; vertical-align: middle; }
+
+    /* 하단 고정 주문 바: 선택 개수 · 총 결제금액 · 결제하기 (화면 하단 가운데) */
+    .order-bar { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 22; width: min(560px, calc(100vw - 32px)); display: flex; align-items: center; gap: 16px; padding: 10px 10px 10px 22px; background: var(--ink); color: var(--paper); }
+    .order-bar[hidden] { display: none; }
+    .order-sum { flex: 1; display: flex; flex-direction: column; line-height: 1.35; }
+    .order-sum .count { font-size: .82rem; opacity: .75; }
+    .order-sum .total { font-size: 1.2rem; font-weight: 800; }
+    .pay-btn { height: 52px; padding: 0 28px; border: 0; background: var(--accent); color: #fff; font: inherit; font-weight: 800; font-size: 1rem; cursor: pointer; }
+    .pay-btn:hover { filter: brightness(1.08); }
+    body.has-cart .chat-fab { bottom: 104px; }
+    body:has(.chat-panel:not([hidden])) .order-bar { display: none; }   /* 채팅 창이 열려 있으면 주문 바를 잠시 숨김 */
+    body.has-cart footer { padding-bottom: 180px; }
+
+    /* 주문 요약 창 (확인 → 결제). 버튼은 아래쪽 가운데에 모음 */
+    .order-modal { position: fixed; inset: 0; z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
+    .order-modal[hidden] { display: none; }
+    .order-backdrop { position: absolute; inset: 0; background: rgba(38, 37, 43, .45); }
+    .order-sheet { position: relative; width: min(560px, 100vw); max-height: 88dvh; overflow-y: auto; background: var(--paper); border-top: 3px solid var(--accent); padding: 28px 24px 20px; }
+    .steps { list-style: none; display: flex; gap: 6px; margin-bottom: 22px; font-size: .78rem; font-weight: 700; letter-spacing: .08em; color: var(--ink-soft); }
+    .steps li { flex: 1; padding-top: 8px; border-top: 2px solid var(--line); }
+    .steps li.done { border-top-color: var(--ink); color: var(--ink); }
+    .steps li.current { border-top-color: var(--accent); color: var(--accent); }
+    .order-sheet h2 { font-size: 1.4rem; margin-bottom: 14px; }
+    .order-lines { list-style: none; border-top: 1px solid var(--ink); }
+    .order-lines li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .order-lines .sub { font-weight: 700; white-space: nowrap; }
+    .order-total { display: flex; justify-content: space-between; align-items: baseline; padding: 16px 0 6px; }
+    .order-total strong { font-size: 1.5rem; font-weight: 800; }
+    .order-msg { margin-top: 14px; padding: 12px 14px; border-left: 2px solid var(--accent); background: #f1eee8; font-size: .92rem; }
+    .order-msg a { font-weight: 700; color: var(--accent); }
+    .order-msg[hidden] { display: none; }
+    .order-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 22px; }
+    .order-actions button { height: 54px; font: inherit; font-weight: 800; cursor: pointer; }
+    .order-actions .back { border: 1px solid var(--ink); background: transparent; color: var(--ink); }
+    .order-actions .confirm { border: 0; background: var(--accent); color: #fff; }
+    .order-actions .confirm:disabled { background: var(--line); color: var(--ink-soft); cursor: default; }
 
     .cta { display: inline-flex; align-items: center; gap: 10px; margin-top: 32px; padding: 15px 28px; background: var(--ink); color: var(--paper); text-decoration: none; font-weight: 700; transition: background .15s; }
     .cta:hover { background: var(--accent); }
@@ -139,6 +187,10 @@
       .b-cta .cta { margin-top: 0; width: 100%; justify-content: center; }
       .works { gap: 12px; }
       .chat-fab { right: 16px; bottom: 16px; }
+      .prices li { grid-template-columns: 1fr auto; }
+      .qty { grid-column: 1 / -1; }
+      .order-bar { bottom: 0; width: 100vw; padding: 10px 12px 10px 20px; }
+      body.has-cart .chat-fab { bottom: 88px; }
       .chat-panel { right: 0; bottom: 0; width: 100vw; height: min(78dvh, 600px); border-width: 1px 0 0; }
     }
   </style>
@@ -183,10 +235,24 @@
         <div class="block b-price" id="pricing">
           <span class="mark"></span>
           <p class="label"><span class="ko">가격 안내</span><span class="en" lang="en">PRICING</span></p>
+          <!-- 키오스크 주문: 각 항목의 data-price(원 단위 숫자)로 합계를 계산합니다.
+               가격을 바꾸면 화면 글자와 data-price 를 함께 바꾸세요 -->
           <ul class="prices">
-            <li><span><span class="ko">로고</span><span class="en" lang="en">Logo</span></span><span class="amount"><span class="ko">15만 원</span><span class="en" lang="en">KRW 150,000</span></span></li>
-            <li><span><span class="ko">브랜딩 패키지</span><span class="en" lang="en">Branding package</span></span><span class="amount"><span class="ko">35만 원</span><span class="en" lang="en">KRW 350,000</span></span></li>
-            <li><span><span class="ko">웹페이지</span><span class="en" lang="en">Web page</span></span><span class="amount"><span class="ko">50만 원</span><span class="en" lang="en">KRW 500,000</span></span></li>
+            <li class="item" data-id="logo" data-price="150000" data-name-ko="로고" data-name-en="Logo">
+              <span class="item-name"><span class="ko">로고</span><span class="en" lang="en">Logo</span></span>
+              <span class="amount"><span class="ko">15만 원</span><span class="en" lang="en">KRW 150,000</span></span>
+              <span class="qty"></span>
+            </li>
+            <li class="item" data-id="branding" data-price="350000" data-name-ko="브랜딩 패키지" data-name-en="Branding package">
+              <span class="item-name"><span class="ko">브랜딩 패키지</span><span class="en" lang="en">Branding package</span></span>
+              <span class="amount"><span class="ko">35만 원</span><span class="en" lang="en">KRW 350,000</span></span>
+              <span class="qty"></span>
+            </li>
+            <li class="item" data-id="web" data-price="500000" data-name-ko="웹페이지" data-name-en="Web page">
+              <span class="item-name"><span class="ko">웹페이지</span><span class="en" lang="en">Web page</span></span>
+              <span class="amount"><span class="ko">50만 원</span><span class="en" lang="en">KRW 500,000</span></span>
+              <span class="qty"></span>
+            </li>
           </ul>
           <!-- 부가세·수정 횟수·작업 기간 등 안내가 필요하면 여기에 <p class="label">안내 문구</p> 로 적으세요 -->
         </div>
@@ -240,6 +306,217 @@
   <footer>
     <div class="inner">© MINJI STUDIO</div>
   </footer>
+
+  <!-- ===== 키오스크 주문: 하단 고정 바 (1단계 선택 후 나타남) ===== -->
+  <div class="order-bar" hidden>
+    <div class="order-sum" aria-live="polite">
+      <span class="count"></span>
+      <strong class="total"></strong>
+    </div>
+    <button class="pay-btn" type="button"><span class="ko">결제하기</span><span class="en" lang="en">Checkout</span></button>
+  </div>
+
+  <!-- ===== 키오스크 주문: 주문 요약 창 (2단계 확인 → 3단계 결제) ===== -->
+  <div class="order-modal" hidden>
+    <div class="order-backdrop"></div>
+    <div class="order-sheet" role="dialog" aria-modal="true" aria-labelledby="order-title">
+      <ol class="steps">
+        <li class="done"><span class="ko">1 선택</span><span class="en" lang="en">1 SELECT</span></li>
+        <li class="step-confirm"><span class="ko">2 확인</span><span class="en" lang="en">2 REVIEW</span></li>
+        <li class="step-pay"><span class="ko">3 결제</span><span class="en" lang="en">3 PAY</span></li>
+      </ol>
+      <h2 id="order-title"><span class="ko">주문 확인</span><span class="en" lang="en">Order summary</span></h2>
+      <ul class="order-lines"></ul>
+      <div class="order-total">
+        <span><span class="ko">총 결제금액</span><span class="en" lang="en">Total</span></span>
+        <strong class="order-total-value"></strong>
+      </div>
+
+      <!-- ▼▼▼ 토스페이먼츠 결제위젯 자리 ▼▼▼
+           결제위젯(결제 수단 선택 · 약관 동의)이 아래 두 칸에 그려집니다.
+           연결 방법 (자세한 내용은 토스페이먼츠 개발자센터의 '결제위젯' 문서를 꼭 확인하세요):
+           1) <head> 에 SDK 추가:  <script src="https://js.tosspayments.com/v2/standard"></script>
+           2) 아래 스크립트의 startPayment() 안 주석을 풀고 클라이언트 키를 넣습니다.
+              (클라이언트 키는 공개돼도 되는 키. 시크릿 키는 절대 이 파일에 넣지 마세요)
+           3) 결제 승인은 서버에서: api/ 폴더에 승인용 서버 함수를 만들어
+              시크릿 키(Vercel 환경변수)로 승인 API를 호출하고, 금액이 실제 가격과 같은지 다시 확인하세요.
+              화면의 금액은 방문자가 바꿀 수 있으므로 서버 확인이 꼭 필요해요. -->
+      <div id="payment-method"></div>
+      <div id="agreement"></div>
+      <!-- ▲▲▲ 토스페이먼츠 결제위젯 자리 ▲▲▲ -->
+
+      <p class="order-msg" hidden></p>
+      <div class="order-actions">
+        <button class="back" type="button"><span class="ko">수정하기</span><span class="en" lang="en">Edit</span></button>
+        <button class="confirm" type="button"><span class="ko">결제 진행</span><span class="en" lang="en">Pay now</span></button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // 키오스크 주문: 선택(담기·수량) → 확인(주문 요약) → 결제(토스페이먼츠 연결 자리)
+    (() => {
+      const FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdrYMEzBuwZL1hmLqsO0_2P7jlS6O-rlcEuzdbU7Q8n7URrRw/viewform?usp=header";
+      const items = [...document.querySelectorAll(".prices .item")];
+      const cart = {};                                   // { 항목 id: 수량 }
+      const bar = document.querySelector(".order-bar");
+      const modal = document.querySelector(".order-modal");
+      const lines = modal.querySelector(".order-lines");
+      const msg = modal.querySelector(".order-msg");
+      const confirmBtn = modal.querySelector(".confirm");
+      const isEn = () => document.getElementById("lang").checked;
+      const won = (n) => (isEn() ? "KRW " + n.toLocaleString("en-US") : n.toLocaleString("ko-KR") + "원");
+      const nameOf = (li) => (isEn() ? li.dataset.nameEn : li.dataset.nameKo);
+      const MAX_QTY = 9;
+      let lastFocus = null;
+
+      function totals() {
+        let count = 0, sum = 0;
+        for (const li of items) {
+          const q = cart[li.dataset.id] || 0;
+          count += q;
+          sum += q * Number(li.dataset.price);
+        }
+        return { count, sum };
+      }
+
+      // 각 항목 오른쪽: 0개면 [담기], 1개 이상이면 [− 수량 +]
+      function renderItem(li) {
+        const q = cart[li.dataset.id] || 0;
+        const box = li.querySelector(".qty");
+        li.classList.toggle("in-cart", q > 0);
+        box.replaceChildren();
+        if (q === 0) {
+          const add = document.createElement("button");
+          add.type = "button"; add.className = "add";
+          add.textContent = isEn() ? "Add" : "담기";
+          add.setAttribute("aria-label", (isEn() ? "Add " : "담기: ") + nameOf(li));
+          add.onclick = () => { setQty(li, 1); li.querySelector(".plus").focus(); };
+          box.append(add);
+        } else {
+          const wrap = document.createElement("span");
+          wrap.className = "stepper";
+          const minus = document.createElement("button");
+          minus.type = "button"; minus.className = "minus"; minus.textContent = "−";
+          minus.setAttribute("aria-label", (isEn() ? "Remove one " : "하나 빼기: ") + nameOf(li));
+          minus.onclick = () => { setQty(li, q - 1); (li.querySelector(".minus") || li.querySelector(".add")).focus(); };
+          const out = document.createElement("output");
+          out.textContent = q;
+          out.setAttribute("aria-label", (isEn() ? "Quantity " : "수량 ") + q);
+          const plus = document.createElement("button");
+          plus.type = "button"; plus.className = "plus"; plus.textContent = "+";
+          plus.setAttribute("aria-label", (isEn() ? "Add one " : "하나 더: ") + nameOf(li));
+          plus.disabled = q >= MAX_QTY;
+          plus.onclick = () => { setQty(li, q + 1); li.querySelector(".plus").focus(); };
+          wrap.append(minus, out, plus);
+          box.append(wrap);
+        }
+      }
+
+      function renderBar() {
+        const { count, sum } = totals();
+        bar.hidden = count === 0;
+        document.body.classList.toggle("has-cart", count > 0);
+        bar.querySelector(".count").textContent = isEn() ? count + (count === 1 ? " item selected" : " items selected") : count + "개 선택";
+        bar.querySelector(".total").textContent = won(sum);
+      }
+
+      function setQty(li, q) {
+        cart[li.dataset.id] = Math.max(0, Math.min(MAX_QTY, q));
+        renderItem(li);
+        renderBar();
+      }
+
+      function renderAll() {
+        items.forEach(renderItem);
+        renderBar();
+        if (!modal.hidden) renderSummary();
+      }
+
+      // 2단계: 주문 요약
+      function renderSummary() {
+        lines.replaceChildren();
+        for (const li of items) {
+          const q = cart[li.dataset.id] || 0;
+          if (!q) continue;
+          const row = document.createElement("li");
+          const name = document.createElement("span");
+          name.textContent = nameOf(li) + " × " + q;
+          const sub = document.createElement("span");
+          sub.className = "sub";
+          sub.textContent = won(q * Number(li.dataset.price));
+          row.append(name, sub);
+          lines.append(row);
+        }
+        modal.querySelector(".order-total-value").textContent = won(totals().sum);
+      }
+
+      function setStep(step) {           // 2 = 확인, 3 = 결제
+        modal.querySelector(".step-confirm").className = "step-confirm " + (step > 2 ? "done" : "current");
+        modal.querySelector(".step-pay").className = "step-pay" + (step === 3 ? " current" : "");
+      }
+
+      function openSummary() {
+        if (!totals().count) return;
+        lastFocus = document.activeElement;
+        msg.hidden = true;
+        confirmBtn.disabled = false;
+        setStep(2);
+        renderSummary();
+        modal.hidden = false;
+        confirmBtn.focus();
+      }
+
+      function closeSummary() {
+        modal.hidden = true;
+        if (lastFocus) lastFocus.focus();
+      }
+
+      // 3단계: 결제
+      async function startPayment() {
+        setStep(3);
+        const { sum } = totals();
+        const orderName = items.filter((li) => cart[li.dataset.id]).map((li) => li.dataset.nameKo).join(", ");
+
+        /* ===== 토스페이먼츠 결제위젯 연결 위치 =====
+           결제위젯 연동 후 아래 주석을 풀고, 그 아래 '준비 중 안내' 부분은 지우세요.
+
+        const clientKey = "test_gck_...";                       // 토스페이먼츠 클라이언트 키 (공개 키)
+        const tossPayments = TossPayments(clientKey);
+        const widgets = tossPayments.widgets({ customerKey: TossPayments.ANONYMOUS });
+        await widgets.setAmount({ currency: "KRW", value: sum });
+        await widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" });
+        await widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" });
+        await widgets.requestPayment({
+          orderId: "minji-" + Date.now(),                          // 주문마다 겹치지 않는 번호
+          orderName,
+          successUrl: location.origin + "/?payment=success",      // 성공 시: 서버에서 결제 승인 API 호출
+          failUrl: location.origin + "/?payment=fail",
+        });
+        */
+
+        // ----- 결제 연결 전 '준비 중 안내' (연동 후 삭제) -----
+        msg.replaceChildren();
+        msg.append(isEn()
+          ? "Online payment isn't available yet. Please place your order through the "
+          : "온라인 결제는 아직 준비 중이에요. 주문 내용은 ");
+        const a = document.createElement("a");
+        a.href = FORM_URL; a.target = "_blank"; a.rel = "noopener noreferrer";
+        a.textContent = isEn() ? "contact form" : "문의 폼";
+        msg.append(a, isEn() ? "." : "으로 남겨 주세요.");
+        msg.hidden = false;
+        confirmBtn.disabled = true;
+      }
+
+      bar.querySelector(".pay-btn").addEventListener("click", openSummary);
+      modal.querySelector(".back").addEventListener("click", closeSummary);
+      modal.querySelector(".order-backdrop").addEventListener("click", closeSummary);
+      confirmBtn.addEventListener("click", startPayment);
+      document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeSummary(); });
+      document.getElementById("lang").addEventListener("change", renderAll);
+      renderAll();
+    })();
+  </script>
 
   <!-- ===== 민지봇 채팅 ===== -->
   <button class="chat-fab" type="button" aria-controls="chat-panel" aria-expanded="false">
