@@ -125,6 +125,11 @@
     .order-msg { margin-top: 14px; padding: 12px 14px; border-left: 2px solid var(--accent); background: #f1eee8; font-size: .92rem; }
     .order-msg a { font-weight: 700; color: var(--accent); }
     .order-msg[hidden] { display: none; }
+    .test-badge { display: inline-block; margin-top: 16px; padding: 4px 10px; border: 1px solid var(--accent); color: var(--accent); font-size: .78rem; font-weight: 700; letter-spacing: .04em; }
+    .test-badge[hidden] { display: none; }
+    #payment-method:not(:empty), #agreement:not(:empty) { margin-top: 12px; }
+    .order-lines .label-cell { color: var(--ink-soft); }
+    .order-lines a { color: var(--accent); font-weight: 700; }
     .order-actions { display: grid; grid-template-columns: 1fr 1.6fr; gap: 10px; margin-top: 22px; }
     .order-actions button { height: 54px; font: inherit; font-weight: 800; cursor: pointer; }
     .order-actions .back { border: 1px solid var(--ink); background: transparent; color: var(--ink); }
@@ -332,18 +337,16 @@
         <strong class="order-total-value"></strong>
       </div>
 
-      <!-- ▼▼▼ 토스페이먼츠 결제위젯 자리 ▼▼▼
-           결제위젯(결제 수단 선택 · 약관 동의)이 아래 두 칸에 그려집니다.
-           연결 방법 (자세한 내용은 토스페이먼츠 개발자센터의 '결제위젯' 문서를 꼭 확인하세요):
-           1) <head> 에 SDK 추가:  <script src="https://js.tosspayments.com/v2/standard"></script>
-           2) 아래 스크립트의 startPayment() 안 주석을 풀고 클라이언트 키를 넣습니다.
-              (클라이언트 키는 공개돼도 되는 키. 시크릿 키는 절대 이 파일에 넣지 마세요)
-           3) 결제 승인은 서버에서: api/ 폴더에 승인용 서버 함수를 만들어
-              시크릿 키(Vercel 환경변수)로 승인 API를 호출하고, 금액이 실제 가격과 같은지 다시 확인하세요.
-              화면의 금액은 방문자가 바꿀 수 있으므로 서버 확인이 꼭 필요해요. -->
+      <!-- ▼▼▼ 토스페이먼츠 결제위젯 ▼▼▼
+           [결제 진행]을 누르면 결제 수단 선택 · 약관 동의 위젯이 아래 두 칸에 그려집니다.
+           필요한 설정 (Vercel → Settings → Environment Variables):
+             TOSS_CLIENT_KEY = 결제위젯 클라이언트 키 (test_gck_… = 테스트 모드, 실제 결제 안 됨)
+             TOSS_SECRET_KEY = 결제위젯 시크릿 키   (test_gsk_…)  ※ 절대 이 파일에 넣지 마세요
+           금액은 서버(api/order.js)가 직접 계산하고, 승인(api/confirm.js) 때 다시 확인합니다. -->
+      <p class="test-badge" hidden><span class="ko">테스트 모드 · 실제로 결제되지 않아요</span><span class="en" lang="en">Test mode · no real charge</span></p>
       <div id="payment-method"></div>
       <div id="agreement"></div>
-      <!-- ▲▲▲ 토스페이먼츠 결제위젯 자리 ▲▲▲ -->
+      <!-- ▲▲▲ 토스페이먼츠 결제위젯 ▲▲▲ -->
 
       <p class="order-msg" hidden></p>
       <div class="order-actions">
@@ -456,65 +459,232 @@
         modal.querySelector(".step-pay").className = "step-pay" + (step === 3 ? " current" : "");
       }
 
+      // ----- 결제 상태 -----
+      // review(2단계 확인) → loading(위젯 준비) → ready(위젯 표시) → paying(토스 결제창) → result(결과)
+      const TOSS_SDK = "https://js.tosspayments.com/v2/standard";
+      const title = modal.querySelector("#order-title");
+      const backBtn = modal.querySelector(".back");
+      const badge = modal.querySelector(".test-badge");
+      const TITLE_HTML = title.innerHTML;          // 원래 제목·버튼 글자 (다시 열 때 되돌리기용)
+      const CONFIRM_HTML = confirmBtn.innerHTML;
+      let phase = "review";
+      let widgets = null, methodWidget = null, agreementWidget = null, pending = null;
+      const t = (ko, en) => (isEn() ? en : ko);
+
+      function showMsg(text, withFormLink) {
+        msg.replaceChildren(text);
+        if (withFormLink) {
+          const a = document.createElement("a");
+          a.href = FORM_URL; a.target = "_blank"; a.rel = "noopener noreferrer";
+          a.textContent = t(" 문의 폼으로 남기기", " Use the contact form");
+          msg.append(a);
+        }
+        msg.hidden = false;
+      }
+
+      async function clearWidgets() {
+        try { await methodWidget?.destroy(); } catch {}
+        try { await agreementWidget?.destroy(); } catch {}
+        methodWidget = agreementWidget = widgets = pending = null;
+        document.getElementById("payment-method").replaceChildren();
+        document.getElementById("agreement").replaceChildren();
+        badge.hidden = true;
+      }
+
+      function resetModal() {
+        phase = "review";
+        msg.hidden = true;
+        title.innerHTML = TITLE_HTML;
+        confirmBtn.innerHTML = CONFIRM_HTML;
+        confirmBtn.disabled = false;
+        backBtn.hidden = false;
+        modal.querySelector(".order-total").hidden = false;
+      }
+
       function openSummary() {
         if (!totals().count) return;
         lastFocus = document.activeElement;
-        msg.hidden = true;
-        confirmBtn.disabled = false;
+        resetModal();
         setStep(2);
         renderSummary();
         modal.hidden = false;
         confirmBtn.focus();
       }
 
-      function closeSummary() {
+      async function closeSummary() {
+        if (phase === "paying") return;           // 토스 결제창이 떠 있는 동안은 닫지 않음
         modal.hidden = true;
-        if (lastFocus) lastFocus.focus();
+        await clearWidgets();
+        resetModal();
+        if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
       }
 
-      // 3단계: 결제
-      async function startPayment() {
-        setStep(3);
-        const { sum } = totals();
-        const orderName = items.filter((li) => cart[li.dataset.id]).map((li) => li.dataset.nameKo).join(", ");
-
-        /* ===== 토스페이먼츠 결제위젯 연결 위치 =====
-           결제위젯 연동 후 아래 주석을 풀고, 그 아래 '준비 중 안내' 부분은 지우세요.
-
-        const clientKey = "test_gck_...";                       // 토스페이먼츠 클라이언트 키 (공개 키)
-        const tossPayments = TossPayments(clientKey);
-        const widgets = tossPayments.widgets({ customerKey: TossPayments.ANONYMOUS });
-        await widgets.setAmount({ currency: "KRW", value: sum });
-        await widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" });
-        await widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" });
-        await widgets.requestPayment({
-          orderId: "minji-" + Date.now(),                          // 주문마다 겹치지 않는 번호
-          orderName,
-          successUrl: location.origin + "/?payment=success",      // 성공 시: 서버에서 결제 승인 API 호출
-          failUrl: location.origin + "/?payment=fail",
+      function loadSdk() {
+        if (window.TossPayments) return Promise.resolve();
+        return new Promise((resolve, reject) => {
+          const s = document.createElement("script");
+          s.src = TOSS_SDK;
+          s.onload = resolve;
+          s.onerror = () => reject(new Error("SDK"));
+          document.head.append(s);
         });
-        */
+      }
 
-        // ----- 결제 연결 전 '준비 중 안내' (연동 후 삭제) -----
-        msg.replaceChildren();
-        msg.append(isEn()
-          ? "Online payment isn't available yet. Please place your order through the "
-          : "온라인 결제는 아직 준비 중이에요. 주문 내용은 ");
-        const a = document.createElement("a");
-        a.href = FORM_URL; a.target = "_blank"; a.rel = "noopener noreferrer";
-        a.textContent = isEn() ? "contact form" : "문의 폼";
-        msg.append(a, isEn() ? "." : "으로 남겨 주세요.");
-        msg.hidden = false;
+      async function postJson(url, data) {
+        const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+        const body = await r.json().catch(() => ({}));
+        return { ok: r.ok, status: r.status, body };
+      }
+
+      // 3단계-1: 서버에서 주문(금액) 만들고 결제위젯 그리기
+      async function preparePayment() {
+        phase = "loading";
+        setStep(3);
+        msg.hidden = true;
         confirmBtn.disabled = true;
+        confirmBtn.textContent = t("결제창 준비 중…", "Preparing…");
+        try {
+          const cfgRes = await fetch("/api/toss-config");
+          const cfg = await cfgRes.json().catch(() => ({}));
+          if (!cfgRes.ok || !cfg.clientKey) {
+            // 키가 아직 없으면: 결제 대신 문의 폼 안내
+            phase = "review";
+            confirmBtn.innerHTML = CONFIRM_HTML;
+            showMsg(t("온라인 결제는 아직 준비 중이에요.", "Online payment isn't available yet."), true);
+            return;
+          }
+          const order = await postJson("/api/order", { items: cart });
+          if (!order.ok) throw new Error(order.body.error || "order");
+          pending = order.body;                       // { orderId, orderName, amount } — 서버가 계산한 금액
+          modal.querySelector(".order-total-value").textContent = won(pending.amount);
+
+          await loadSdk();
+          const tossPayments = window.TossPayments(cfg.clientKey);
+          widgets = tossPayments.widgets({ customerKey: window.TossPayments.ANONYMOUS });   // 비회원 결제
+          await widgets.setAmount({ currency: "KRW", value: pending.amount });
+          [methodWidget, agreementWidget] = await Promise.all([
+            widgets.renderPaymentMethods({ selector: "#payment-method", variantKey: "DEFAULT" }),
+            widgets.renderAgreement({ selector: "#agreement", variantKey: "AGREEMENT" }),
+          ]);
+          badge.hidden = !cfg.testMode;
+          phase = "ready";
+          confirmBtn.textContent = t(won(pending.amount) + " 결제하기", "Pay " + won(pending.amount));
+          confirmBtn.disabled = false;
+          confirmBtn.focus();
+        } catch (err) {
+          console.error(err);
+          await clearWidgets();
+          phase = "review";
+          confirmBtn.innerHTML = CONFIRM_HTML;
+          confirmBtn.disabled = false;
+          showMsg(t("결제창을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.", "Couldn't load the payment window. Please try again."), true);
+        }
+      }
+
+      // 3단계-2: 토스 결제창 열기 → 끝나면 successUrl / failUrl 로 돌아옴
+      async function requestPayment() {
+        phase = "paying";
+        confirmBtn.disabled = true;
+        msg.hidden = true;
+        const back = location.origin + location.pathname;
+        try {
+          await widgets.requestPayment({
+            orderId: pending.orderId,
+            orderName: pending.orderName,
+            successUrl: back + "?payment=success",
+            failUrl: back + "?payment=fail",
+          });
+        } catch (err) {
+          // 결제창을 닫았거나 약관 미동의 등: 다시 시도할 수 있게
+          phase = "ready";
+          confirmBtn.disabled = false;
+          showMsg(err?.message || t("결제가 진행되지 않았어요.", "Payment was not completed."), false);
+        }
+      }
+
+      // 결과 화면 (결제 후 돌아왔을 때)
+      function showResult(heading, rows) {
+        phase = "result";
+        modal.querySelector(".step-confirm").className = "step-confirm done";
+        modal.querySelector(".step-pay").className = "step-pay done";
+        title.textContent = heading;
+        lines.replaceChildren();
+        for (const [label, value] of rows) {
+          const row = document.createElement("li");
+          const l = document.createElement("span"); l.className = "label-cell"; l.textContent = label;
+          const v = document.createElement("span"); v.className = "sub";
+          if (value instanceof Node) v.append(value); else v.textContent = value;
+          row.append(l, v);
+          lines.append(row);
+        }
+        modal.querySelector(".order-total").hidden = true;
+        backBtn.hidden = true;
+        confirmBtn.textContent = t("확인", "OK");
+        confirmBtn.disabled = false;
+        modal.hidden = false;
+        confirmBtn.focus();
+      }
+
+      async function handleReturn() {
+        const p = new URLSearchParams(location.search);
+        const result = p.get("payment");
+        if (!result) return;
+        history.replaceState(null, "", location.pathname + location.hash);   // 새로 고침해도 다시 승인하지 않게 주소 정리
+
+        if (result === "fail") {
+          showResult(t("결제가 완료되지 않았어요", "Payment not completed"), [
+            [t("사유", "Reason"), p.get("message") || p.get("code") || t("알 수 없음", "Unknown")],
+          ]);
+          return;
+        }
+
+        showResult(t("결제 확인 중…", "Confirming payment…"), []);
+        confirmBtn.disabled = true;
+        phase = "paying";
+        const res = await postJson("/api/confirm", {
+          paymentKey: p.get("paymentKey"),
+          orderId: p.get("orderId"),
+          amount: Number(p.get("amount")),
+        });
+        if (!res.ok) {
+          showResult(t("결제 승인에 실패했어요", "Payment confirmation failed"), [
+            [t("사유", "Reason"), res.body.error || t("잠시 후 다시 시도해 주세요.", "Please try again later.")],
+          ]);
+          return;
+        }
+        const d = res.body;
+        const rows = [
+          [t("주문 내용", "Order"), d.orderName || "-"],
+          [t("결제 금액", "Amount"), won(Number(d.totalAmount) || 0)],
+          [t("결제 수단", "Method"), d.method || "-"],
+          [t("주문 번호", "Order ID"), d.orderId],
+          [t("승인 시각", "Approved at"), d.approvedAt ? new Date(d.approvedAt).toLocaleString(isEn() ? "en-US" : "ko-KR") : "-"],
+        ];
+        if (d.receiptUrl) {
+          const a = document.createElement("a");
+          a.href = d.receiptUrl; a.target = "_blank"; a.rel = "noopener noreferrer";
+          a.textContent = t("영수증 보기", "View receipt");
+          rows.push([t("영수증", "Receipt"), a]);
+        }
+        showResult(t("결제가 완료됐어요", "Payment complete"), rows);
       }
 
       bar.querySelector(".pay-btn").addEventListener("click", openSummary);
-      modal.querySelector(".back").addEventListener("click", closeSummary);
+      backBtn.addEventListener("click", closeSummary);
       modal.querySelector(".order-backdrop").addEventListener("click", closeSummary);
-      confirmBtn.addEventListener("click", startPayment);
+      confirmBtn.addEventListener("click", () => {
+        if (phase === "review") preparePayment();
+        else if (phase === "ready") requestPayment();
+        else if (phase === "result") closeSummary();
+      });
       document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeSummary(); });
-      document.getElementById("lang").addEventListener("change", renderAll);
+      document.getElementById("lang").addEventListener("change", () => {
+        items.forEach(renderItem);
+        renderBar();
+        if (!modal.hidden && phase === "review") renderSummary();
+      });
       renderAll();
+      handleReturn();
     })();
   </script>
 

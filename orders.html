@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>주문 내역 · MINJI STUDIO</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nanum+Gothic:wght@400;700;800&display=swap" rel="stylesheet">
+  <style>
+    /* 관리자 전용 주문 내역 페이지. 비밀번호 = Vercel 환경변수 ADMIN_TOKEN */
+    :root { --paper: #faf8f4; --ink: #26252b; --accent: #c8175d; --ink-soft: rgba(38,37,43,.62); --line: rgba(38,37,43,.14); }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: "Nanum Gothic", -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: var(--paper); color: var(--ink); line-height: 1.7; word-break: keep-all; }
+    .inner { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header { border-bottom: 1px solid var(--line); }
+    .bar { height: 68px; display: flex; align-items: center; justify-content: space-between; }
+    .brand { font-weight: 800; letter-spacing: .14em; text-decoration: none; color: inherit; }
+    main { padding: 48px 0 80px; }
+    .mark { display: block; width: 28px; height: 3px; background: var(--accent); margin-bottom: 18px; }
+    h1 { font-size: clamp(1.8rem, 4vw, 2.6rem); line-height: 1.25; }
+    .meta { color: var(--ink-soft); margin-top: 10px; font-size: .92rem; }
+    .badge { display: inline-block; margin-left: 8px; padding: 2px 8px; border: 1px solid var(--accent); color: var(--accent); font-size: .75rem; font-weight: 700; vertical-align: middle; }
+
+    form { display: flex; gap: 8px; margin-top: 32px; max-width: 520px; }
+    input, select { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid var(--ink); background: transparent; font: inherit; font-size: 16px; color: var(--ink); }
+    select { flex: none; width: auto; }
+    button { height: 46px; padding: 0 20px; border: 0; background: var(--ink); color: var(--paper); font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: var(--accent); }
+    .msg { margin-top: 18px; padding: 10px 14px; border-left: 2px solid var(--accent); background: #f1eee8; }
+    .msg[hidden] { display: none; }
+
+    .summary { display: flex; gap: 40px; margin-top: 40px; padding: 18px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--line); }
+    .summary div span { display: block; font-size: .8rem; letter-spacing: .1em; color: var(--ink-soft); }
+    .summary div strong { font-size: 1.4rem; }
+    table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: .92rem; }
+    th { text-align: left; font-size: .78rem; letter-spacing: .1em; color: var(--ink-soft); font-weight: 700; padding: 12px 10px 10px 0; border-bottom: 1px solid var(--line); }
+    td { padding: 14px 10px 14px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+    td.num { text-align: right; font-weight: 800; white-space: nowrap; }
+    th.num { text-align: right; }
+    td.mono { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; color: var(--ink-soft); word-break: break-all; }
+    .status { font-weight: 700; }
+    .status.DONE { color: var(--ink); }
+    .status.CANCELED, .status.PARTIAL_CANCELED, .status.ABORTED, .status.EXPIRED { color: var(--accent); }
+    td a { color: var(--accent); font-weight: 700; }
+    .empty { padding: 40px 0; color: var(--ink-soft); text-align: center; }
+
+    @media (max-width: 767px) {
+      form { flex-wrap: wrap; }
+      thead { display: none; }
+      table, tbody, tr, td { display: block; width: 100%; }
+      tr { padding: 14px 0; border-bottom: 1px solid var(--line); }
+      td { border: 0; padding: 2px 0; }
+      td.num { text-align: left; }
+      td::before { content: attr(data-label); display: inline-block; min-width: 76px; color: var(--ink-soft); font-size: .8rem; font-weight: 400; }
+    }
+  </style>
+</head>
+<body>
+  <header><div class="inner bar"><a class="brand" href="/">MINJI STUDIO</a><span class="meta">관리자</span></div></header>
+  <main class="inner">
+    <span class="mark"></span>
+    <h1>주문 내역 <span class="badge" id="mode" hidden></span></h1>
+    <p class="meta">토스페이먼츠 결제 기록을 불러와요. 이 페이지는 관리자 비밀번호가 있어야 볼 수 있어요.</p>
+
+    <form id="login">
+      <input type="password" id="token" placeholder="관리자 비밀번호 (ADMIN_TOKEN)" autocomplete="current-password" required>
+      <select id="days" aria-label="조회 기간">
+        <option value="7">최근 7일</option>
+        <option value="30" selected>최근 30일</option>
+        <option value="90">최근 90일</option>
+      </select>
+      <button type="submit">불러오기</button>
+    </form>
+    <p class="msg" id="msg" hidden></p>
+
+    <section id="result" hidden>
+      <div class="summary">
+        <div><span>결제 건수</span><strong id="count">0</strong></div>
+        <div><span>완료 금액 합계</span><strong id="sum">0원</strong></div>
+      </div>
+      <table>
+        <thead><tr><th>결제 시각</th><th>주문 내용</th><th>수단</th><th>상태</th><th class="num">금액</th><th>주문 번호</th><th>영수증</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </section>
+  </main>
+
+  <script>
+    const STATUS = { DONE: "결제 완료", CANCELED: "취소", PARTIAL_CANCELED: "부분 취소", ABORTED: "실패", EXPIRED: "만료", WAITING_FOR_DEPOSIT: "입금 대기", IN_PROGRESS: "진행 중", READY: "준비" };
+    const $ = (id) => document.getElementById(id);
+    const won = (n) => (Number(n) || 0).toLocaleString("ko-KR") + "원";
+
+    // 비밀번호는 이 탭에서만 기억 (탭을 닫으면 사라짐)
+    $("token").value = sessionStorage.getItem("adminToken") || "";
+
+    function cell(label, text, cls) {
+      const td = document.createElement("td");
+      td.dataset.label = label;
+      if (cls) td.className = cls;
+      if (text instanceof Node) td.append(text); else td.textContent = text ?? "-";
+      return td;
+    }
+
+    async function load() {
+      const token = $("token").value.trim();
+      if (!token) return;
+      $("msg").hidden = true;
+      try {
+        const r = await fetch("/api/orders?days=" + $("days").value, { headers: { Authorization: "Bearer " + token } });
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data.error || "불러오지 못했어요.");
+        sessionStorage.setItem("adminToken", token);
+
+        $("mode").hidden = false;
+        $("mode").textContent = data.testMode ? "테스트 모드" : "실결제 모드";
+        $("rows").replaceChildren();
+        let sum = 0;
+        for (const o of data.orders) {
+          if (o.status === "DONE") sum += Number(o.amount) || 0;
+          const tr = document.createElement("tr");
+          const status = document.createElement("span");
+          status.className = "status " + (o.status || "");
+          status.textContent = STATUS[o.status] || o.status || "-";
+          let receipt = "-";
+          if (o.receiptUrl) {
+            receipt = document.createElement("a");
+            receipt.href = o.receiptUrl; receipt.target = "_blank"; receipt.rel = "noopener noreferrer";
+            receipt.textContent = "보기";
+          }
+          tr.append(
+            cell("결제 시각", o.at ? new Date(o.at).toLocaleString("ko-KR") : "-"),
+            cell("주문 내용", o.orderName || "-"),
+            cell("수단", o.method || "-"),
+            cell("상태", status),
+            cell("금액", won(o.amount), "num"),
+            cell("주문 번호", o.orderId, "mono"),
+            cell("영수증", receipt),
+          );
+          $("rows").append(tr);
+        }
+        if (!data.orders.length) {
+          const tr = document.createElement("tr");
+          const td = document.createElement("td");
+          td.colSpan = 7; td.className = "empty"; td.textContent = "이 기간에 결제 기록이 없어요.";
+          tr.append(td);
+          $("rows").append(tr);
+        }
+        $("count").textContent = data.total + "건" + (data.total > data.orders.length ? ` (최근 ${data.orders.length}건 표시)` : "");
+        $("sum").textContent = won(sum);
+        $("result").hidden = false;
+      } catch (err) {
+        $("msg").textContent = err.message;
+        $("msg").hidden = false;
+        $("result").hidden = true;
+      }
+    }
+
+    $("login").addEventListener("submit", (e) => { e.preventDefault(); load(); });
+    if ($("token").value) load();
+  </script>
+</body>
+</html>
